@@ -1,0 +1,66 @@
+package com.project.payment_gateway.operations.entity;
+
+import com.project.payment_gateway.common.entity.Money;
+import com.project.payment_gateway.common.enums.SettlementStatus;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "settlement")
+@NoArgsConstructor
+@AllArgsConstructor
+@Getter
+@Setter
+public class Settlement {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false)
+    private UUID merchantId;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amountUnits", column = @Column(name = "gross_amount_units", nullable = false)),
+            @AttributeOverride(name = "currency", column = @Column(name = "gross_currency", nullable = false))
+    })
+    private Money grossAmount;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amountUnits", column = @Column(name = "refund_amount_units", nullable = false)),
+            @AttributeOverride(name = "currency", column = @Column(name = "refund_currency",  nullable = false))
+    })
+    private Money refundAmount;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amountUnits", column = @Column(name = "gst_amount_units",  nullable = false)),
+            @AttributeOverride(name = "currency", column = @Column(name = "gst_currency",  nullable = false))
+    })
+    private Money gstAmount;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amountUnits", column = @Column(name = "net_amount_units",  nullable = false)),
+            @AttributeOverride(name = "currency", column = @Column(name = "net_currency",  nullable = false))
+    })
+    private Money netAmount;
+
+    @Column(nullable = false, length = 20)
+    @Enumerated(EnumType.STRING)
+    private SettlementStatus status;
+
+    @Column(nullable = false, length = 50)
+    private String bankReference;
+
+    private LocalDateTime processedAt;
+
+}

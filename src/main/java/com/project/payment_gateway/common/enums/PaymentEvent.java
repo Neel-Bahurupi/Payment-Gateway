@@ -1,0 +1,16 @@
+package com.project.payment_gateway.common.enums;
+
+public enum PaymentEvent {
+    AUTHORIZED_ATTEMPT,
+    AUTHORIZED_SUCCESS,
+    AUTHORIZED_FAILURE,
+    CAPTURED_ATTEMPT,
+    CAPTURED_SUCCESS,
+    CAPTURED_FAILURE,
+    REFUNDED_ATTEMPT,
+    REFUNDED_SUCCESS,
+    REFUNDED_FAILURE,
+    SETTLE,
+    CANCEL,
+    CAPTURE_TIMEOUT
+}
