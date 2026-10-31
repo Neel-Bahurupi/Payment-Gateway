@@ -1,10 +1,9 @@
 package com.project.payment_gateway.vault.entity;
 
+import com.project.payment_gateway.common.entity.BaseEntity;
+import com.project.payment_gateway.common.enums.CardBrand;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -15,7 +14,8 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class VaultCard {
+@Builder
+public class VaultCard extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -33,8 +33,9 @@ public class VaultCard {
     @Column(nullable = false)
     private byte[] encryptedDek; // encrypted Data Encryption Key (DEK) used for encrypting the PAN
 
-    @Column(nullable = false)
-    private String brand; // e.g., Visa, MasterCard, etc.
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private CardBrand brand; // e.g., Visa, MasterCard, etc.
 
     @Column(nullable = false)
     private String expiryMonth;

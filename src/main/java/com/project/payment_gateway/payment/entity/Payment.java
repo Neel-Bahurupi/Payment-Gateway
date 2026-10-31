@@ -1,17 +1,14 @@
 package com.project.payment_gateway.payment.entity;
 
+import com.project.payment_gateway.common.entity.BaseEntity;
 import com.project.payment_gateway.common.entity.Money;
 import com.project.payment_gateway.common.enums.PaymentMethod;
 import com.project.payment_gateway.common.enums.PaymentStatus;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -21,7 +18,9 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
-public class Payment {
+@Setter
+@Builder
+public class Payment extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -56,8 +55,12 @@ public class Payment {
     private String bankReference;
 
     @Column(length = 100)
+    private String processorReference;
+
+    @Column(length = 100)
     private String errorCode;
 
+    @Column(length = 255)
     private String errorDescription;
 
     private LocalDateTime authorizedAt;
@@ -71,10 +74,6 @@ public class Payment {
     private LocalDateTime settledAt;
 
     private String failureReason;
-
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
 
 

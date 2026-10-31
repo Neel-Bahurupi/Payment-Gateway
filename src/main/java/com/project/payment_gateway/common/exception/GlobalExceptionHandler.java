@@ -21,4 +21,10 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(errorCode, ex.getMessage()));
     }
 
+    @ExceptionHandler(InvalidStateTransitionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidStateTransition(InvalidStateTransitionException ex){
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of("INVALID_STATE_TRANSITION", ex.getMessage()));
+    }
+
 }

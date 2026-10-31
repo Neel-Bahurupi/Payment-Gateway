@@ -3,15 +3,23 @@ package com.project.payment_gateway.merchant.service.impl;
 import com.project.payment_gateway.common.enums.MerchantStatus;
 import com.project.payment_gateway.common.enums.UserRole;
 import com.project.payment_gateway.common.exception.DuplicateResourceException;
+import com.project.payment_gateway.common.exception.ResourceNotFoundException;
+import com.project.payment_gateway.merchant.dto.request.LoginRequest;
 import com.project.payment_gateway.merchant.dto.request.MerchantSignupRequest;
+import com.project.payment_gateway.merchant.dto.response.LoginResponse;
 import com.project.payment_gateway.merchant.dto.response.MerchantResponse;
 import com.project.payment_gateway.merchant.entity.AppUser;
 import com.project.payment_gateway.merchant.entity.Merchant;
+import com.project.payment_gateway.merchant.mapper.MerchantMapper;
 import com.project.payment_gateway.merchant.respository.AppUserRepository;
 import com.project.payment_gateway.merchant.respository.MerchantRepository;
+import com.project.payment_gateway.merchant.security.JwtUtil;
 import com.project.payment_gateway.merchant.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,35 +30,46 @@ public class AuthServiceImpl implements AuthService {
 
     private final AppUserRepository appUserRepository;
     private final MerchantRepository merchantRepository;
+    private final MerchantMapper merchantMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtil jwtUtil;
 
     @Override
     @Transactional
-    public MerchantResponse signup(MerchantSignupRequest request){
-        if(merchantRepository.existsByEmail(request.email())){
+    public MerchantResponse signup(MerchantSignupRequest request) {
+        if (merchantRepository.existsByEmail(request.email())) {
             throw new DuplicateResourceException("DUPLICATE_MERCHANT_EMAIL",
                     "Merchant with email already exists: " + request.email());
         }
 
-        Merchant merchant = Merchant.builder()
-                .businessName(request.businessName())
-                .businessType(request.businessType())
-                .name(request.name())
-                .email(request.email())
-                .status(MerchantStatus.PENDING_KYC)
-                .build();
+        Merchant merchant = merchantMapper.toEntityFromSignUpRequest(request);
+        merchant.setStatus(MerchantStatus.PENDING_KYC);
 
         merchant = merchantRepository.save(merchant);
 
         AppUser appUser = AppUser.builder()
                 .email(request.email())
                 .merchant(merchant)
-                .passwordHash(request.password()) // encrypt
+                .passwordHash(passwordEncoder.encode(request.password()))
                 .role(UserRole.OWNER)
                 .build();
         appUserRepository.save(appUser);
 
-        return new MerchantResponse(merchant.getId(), merchant.getName(),
-                merchant.getEmail(), merchant.getBusinessName(),
-                merchant.getBusinessType(), merchant.getStatus());
+        return merchantMapper.toResponse(merchant);
+    }
+
+    @Override
+    public LoginResponse login(LoginRequest request) {
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.email(), request.password())
+        );
+
+        AppUser appUser = appUserRepository.findByEmail(request.email())
+                .orElseThrow(() -> new ResourceNotFoundException("User", request.email()));
+
+        String token = jwtUtil.generateAccessToken(request.email(), appUser.getMerchant().getId(), appUser.getRole());
+
+        return new LoginResponse(token);
     }
 }

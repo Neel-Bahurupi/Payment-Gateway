@@ -9,12 +9,12 @@ import com.project.payment_gateway.payment.dto.response.OrderResponse;
 import com.project.payment_gateway.payment.dto.response.PaymentResponse;
 import com.project.payment_gateway.payment.entity.OrderRecord;
 import com.project.payment_gateway.payment.entity.Payment;
+import com.project.payment_gateway.payment.mapper.OrderMapper;
 import com.project.payment_gateway.payment.mapper.PaymentMapper;
 import com.project.payment_gateway.payment.repository.OrderRepository;
-import com.project.payment_gateway.payment.repository.PaymentRespository;
+import com.project.payment_gateway.payment.repository.PaymentRepository;
 import com.project.payment_gateway.payment.service.OrderService;
 import lombok.RequiredArgsConstructor;
-import org.hibernate.query.Order;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -30,8 +29,10 @@ import java.util.stream.Collectors;
 public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
-    private final PaymentRespository paymentRespository;
+    private final PaymentRepository paymentRepository;
+
     private final PaymentMapper paymentMapper;
+    private final OrderMapper orderMapper;
 
     @Value("${payment.order.default.expiry.minutes:30}")
     private int defaultOrderExpiryMinutes;
@@ -39,8 +40,8 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderResponse create(UUID merchantId, OrderRequest request) {
-        if(request.receipt() != null && orderRepository.existsByMerchantIdAndReceipt(merchantId, request.receipt())) {
-            throw new DuplicateResourceException("ORDER_RECEIPT_DUPLICATE","Order with receipt already exists for this merchant.");
+        if (request.receipt() != null && orderRepository.existsByMerchantIdAndReceipt(merchantId, request.receipt())) {
+            throw new DuplicateResourceException("ORDER_RECEIPT_DUPLICATE", "Order with receipt already exists for this merchant.");
         }
 
         OrderRecord order = OrderRecord.builder()
@@ -49,6 +50,7 @@ public class OrderServiceImpl implements OrderService {
                 .orderStatus(OrderStatus.CREATED)
                 .attempts(0)
                 .notes(request.notes())
+                .receipt(request.receipt())
                 .expiresAt(request.expiresAt() != null ? request.expiresAt() : LocalDateTime.now().plusMinutes(defaultOrderExpiryMinutes))
                 .build();
 
@@ -56,12 +58,7 @@ public class OrderServiceImpl implements OrderService {
 
         // TODO: Send kafka event about order creation.
 
-        return new OrderResponse(
-                order.getId(), order.getMerchantId(),
-                order.getReceipt(), order.getAmount(),
-                order.getOrderStatus(), order.getAttempts(),
-                order.getExpiresAt(), order.getCreatedAt()
-        );
+        return orderMapper.toResponse(order);
     }
 
     @Override
@@ -83,7 +80,7 @@ public class OrderServiceImpl implements OrderService {
         OrderRecord order = orderRepository.findByIdAndMerchantId(orderId, merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
-        if(order.getOrderStatus() == OrderStatus.CANCELLED || order.getOrderStatus() == OrderStatus.PAID) {
+        if (order.getOrderStatus() == OrderStatus.CANCELLED || order.getOrderStatus() == OrderStatus.PAID) {
             throw new BusinessRuleViolationException("ORDER_CANNOT_BE_CANCELLED", "Order cannot be cancelled as it is already " + order.getOrderStatus());
         }
 
@@ -100,13 +97,11 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<PaymentResponse> listPayments(UUID merchantId, UUID orderId) {
-        OrderRecord order =  orderRepository.findByIdAndMerchantId(orderId, merchantId)
+        OrderRecord order = orderRepository.findByIdAndMerchantId(orderId, merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
 
-        List<Payment> paymentList = paymentRespository.findByOrderId(order.getId());
+        List<Payment> paymentList = paymentRepository.findByOrderId(order.getId());
 
-        return paymentList.stream()
-                .map(payment -> paymentMapper.toResponse(payment))
-                .collect(Collectors.toList());
+        return paymentMapper.toResponseList(paymentList);
     }
 }

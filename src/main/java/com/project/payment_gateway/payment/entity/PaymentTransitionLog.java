@@ -1,13 +1,11 @@
 package com.project.payment_gateway.payment.entity;
 
+import com.project.payment_gateway.common.entity.BaseEntity;
 import com.project.payment_gateway.common.enums.PaymentActor;
 import com.project.payment_gateway.common.enums.PaymentEvent;
 import com.project.payment_gateway.common.enums.PaymentStatus;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -18,7 +16,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @Getter
 @Setter
-public class PaymentTransitionLog {
+@Builder
+public class PaymentTransitionLog extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

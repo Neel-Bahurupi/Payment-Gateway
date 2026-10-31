@@ -7,6 +7,7 @@ import com.project.payment_gateway.merchant.dto.response.ApiKeyCreateResponse;
 import com.project.payment_gateway.merchant.dto.response.ApiKeyResponse;
 import com.project.payment_gateway.merchant.entity.ApiKey;
 import com.project.payment_gateway.merchant.entity.Merchant;
+import com.project.payment_gateway.merchant.mapper.ApiKeyMapper;
 import com.project.payment_gateway.merchant.respository.ApiKeyRepository;
 import com.project.payment_gateway.merchant.respository.MerchantRepository;
 import com.project.payment_gateway.merchant.service.ApiKeyService;
@@ -28,12 +29,14 @@ public class ApiKeyServiceImpl implements ApiKeyService {
     private final MerchantRepository merchantRepository;
     private final ApiKeyRepository apiKeyRepository;
 
+    private final ApiKeyMapper apiKeyMapper;
+
     @Override
     @Transactional
     public ApiKeyCreateResponse create(UUID merchantId, CreateApiKeyRequest request) {
 
         Merchant merchant = merchantRepository.findById(merchantId)
-                .orElseThrow(()-> new ResourceNotFoundException("merchant", merchantId));
+                .orElseThrow(() -> new ResourceNotFoundException("merchant", merchantId));
 
         String keyId = "rzp_" + request.environment().name().toUpperCase() + RandomizerUtil.randomBase64(24);
         String rawSecret = RandomizerUtil.randomBase64(40);
@@ -44,7 +47,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
                 .keySecretHash(rawSecret)
                 .environment(request.environment())
                 .build();
-
+        
         apiKey = apiKeyRepository.save(apiKey);
 
         return new ApiKeyCreateResponse(apiKey.getId(), apiKey.getKeyId(), rawSecret, apiKey.getEnvironment());
@@ -52,19 +55,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
 
     @Override
     public List<ApiKeyResponse> listByMerchant(UUID merchantId) {
-        Merchant merchant = merchantRepository.findById(merchantId)
-                .orElseThrow(() -> new ResourceNotFoundException("merchant", merchantId));
-
-        List<ApiKey> apiKeys = apiKeyRepository.findByMerchant_Id(merchantId);
-
-        return apiKeys.stream()
-                .map(apiKey ->
-                        new ApiKeyResponse(apiKey.getId(),
-                                apiKey.getKeyId(),
-                                apiKey.getEnvironment(),
-                                apiKey.isEnabled(),
-                                null, apiKey.getLastUsedAt()))
-                .toList();
+        return apiKeyMapper.toResponseList(apiKeyRepository.findByMerchant_Id(merchantId));
     }
 
     @Override
@@ -92,7 +83,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
                 .filter(key -> key.getMerchant().getId().equals(merchantId))
                 .orElseThrow(() -> new ResourceNotFoundException("apiKey", keyId));
 
-        if(!apiKey.isEnabled()) {
+        if (!apiKey.isEnabled()) {
             throw new IllegalArgumentException("Cannot rotate disabled API key");
         }
 

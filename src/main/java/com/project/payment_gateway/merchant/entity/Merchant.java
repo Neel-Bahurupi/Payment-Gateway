@@ -1,5 +1,6 @@
 package com.project.payment_gateway.merchant.entity;
 
+import com.project.payment_gateway.common.entity.BaseEntity;
 import com.project.payment_gateway.common.enums.BusinessType;
 import com.project.payment_gateway.common.enums.MerchantStatus;
 import jakarta.persistence.*;
@@ -14,7 +15,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class Merchant {
+public class Merchant extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

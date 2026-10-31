@@ -5,6 +5,13 @@ spring:
     url: jdbc:postgresql://localhost:5432/payment-gateway
     username:
     password:
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: payment-gateway-pool
   jpa:
     hibernate:
       ddl-auto: update
@@ -13,3 +20,27 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+vault:
+  master-key: KISkUvzodyiQC6KnvS3ZPIzQ6Brkgh87ITa1x94wJTs=   # base64, 32 bytes - move to an env var
+
+payment:
+  simulator:
+    poll-interval-ms: 5000
+    chaos-mode: NORMAL  # FAILURE, SUCCESS, TIMEOUT, SLOW, NORMAL
+    method:
+      CARD:
+        min-delay-seconds: 2
+        max-delay-seconds: 5
+        success-rate: 90
+      UPI:
+        min-delay-seconds: 1
+        max-delay-seconds: 3
+        success-rate: 95
+      NET_BANKING:
+        min-delay-seconds: 3
+        max-delay-seconds: 6
+        success-rate: 85
+
+jwt:
+  secret-key: KISkUvzodyiQC6KnvS3ZPIzQ6Brkgh87ITa1x94wJTs=

@@ -1,7 +1,7 @@
 package com.project.payment_gateway.payment.entity;
 
 
-import com.fasterxml.jackson.annotation.JsonValue;
+import com.project.payment_gateway.common.entity.BaseEntity;
 import com.project.payment_gateway.common.entity.Money;
 import com.project.payment_gateway.common.enums.RefundStatus;
 import jakarta.persistence.*;
@@ -22,7 +22,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Getter
 @Setter
-public class Refund {
+public class Refund extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -56,4 +56,4 @@ public class Refund {
     private Map<String, Object> notes;
 
     private LocalDateTime processedAt;
- }
+}
