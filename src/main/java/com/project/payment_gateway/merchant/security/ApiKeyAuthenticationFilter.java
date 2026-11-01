@@ -74,6 +74,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             logger.error(ex.getMessage());
             SecurityContextHolder.clearContext();
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid API key");
+            return;
         }
 
         filterChain.doFilter(request, response);

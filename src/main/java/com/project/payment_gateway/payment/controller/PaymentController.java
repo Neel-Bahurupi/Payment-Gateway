@@ -1,5 +1,6 @@
 package com.project.payment_gateway.payment.controller;
 
+import com.project.payment_gateway.merchant.security.MerchantContext;
 import com.project.payment_gateway.payment.dto.request.PaymentInitRequest;
 import com.project.payment_gateway.payment.dto.response.PaymentResponse;
 import com.project.payment_gateway.payment.service.PaymentService;
@@ -17,17 +18,17 @@ import java.util.UUID;
 public class PaymentController {
 
     private final PaymentService paymentService;
-    private final UUID merchantId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000"); // Replace with actual merchant ID
+    private final MerchantContext merchantContext;
 
     @PostMapping
     public ResponseEntity<PaymentResponse> initiate(@Valid @RequestBody PaymentInitRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(paymentService.initiate(merchantId, request));
+                .body(paymentService.initiate(merchantContext.getMerchantId(), request));
     }
 
     @PutMapping("/{paymentId}/capture")
     public ResponseEntity<PaymentResponse> capture(@PathVariable UUID paymentId) {
         // Implement capture logic here
-        return ResponseEntity.ok(paymentService.capture(merchantId, paymentId));
+        return ResponseEntity.ok(paymentService.capture(merchantContext.getMerchantId(), paymentId));
     }
 }
