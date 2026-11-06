@@ -2,6 +2,7 @@ package com.project.payment_gateway.merchant.service.impl;
 
 import com.project.payment_gateway.common.exception.ResourceNotFoundException;
 import com.project.payment_gateway.common.util.RandomizerUtil;
+import com.project.payment_gateway.merchant.cache.ApiKeyCache;
 import com.project.payment_gateway.merchant.dto.request.CreateApiKeyRequest;
 import com.project.payment_gateway.merchant.dto.response.ApiKeyCreateResponse;
 import com.project.payment_gateway.merchant.dto.response.ApiKeyResponse;
@@ -30,8 +31,8 @@ public class ApiKeyServiceImpl implements ApiKeyService {
     private final MerchantRepository merchantRepository;
     private final ApiKeyRepository apiKeyRepository;
     private final PasswordEncoder passwordEncoder;
-
     private final ApiKeyMapper apiKeyMapper;
+    private final ApiKeyCache apiKeyCache;
 
     @Override
     @Transactional
@@ -74,7 +75,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
         }
 
         apiKey.setEnabled(false);
-        apiKeyRepository.save(apiKey); // Not needed since we are in a transactional context, and dirty checking will handle the update.
+        apiKeyCache.evict(apiKey.getKeyId());
     }
 
     @Override
@@ -96,6 +97,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
         apiKey.setGracePeriodExpiresAt(LocalDateTime.now().plusHours(24));
 
         apiKey = apiKeyRepository.save(apiKey);
+        apiKeyCache.evict(apiKey.getKeyId());
 
         return new ApiKeyCreateResponse(
                 apiKey.getId(),

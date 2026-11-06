@@ -12,6 +12,11 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
       pool-name: payment-gateway-pool
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -50,3 +55,10 @@ payment:
 
 jwt:
   secret-key: KISkUvzodyiQC6KnvS3ZPIzQ6Brkgh87ITa1x94wJTs=
+
+app:
+  rate-limit:
+    method: fixed
+    use-case:
+      api-key:
+        request-per-minute: 2
