@@ -33,6 +33,14 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("IDEMPOTENCY_CONFLICT", ex.getMessage()));
     }
 
+    @ExceptionHandler(IdempotencyStoreUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleIdempotencyStoreUnavailable(IdempotencyStoreUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header("Retry-After", "5")
+                .body(ErrorResponse.of("IDEMPOTENCY_STORE_UNAVAILABLE",
+                        "Unable to verify idempotency key at this time, please retry"));
+    }
+
     @ExceptionHandler(RateLimitException.class)
     public ResponseEntity<ErrorResponse> handleRateLimit(RateLimitException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

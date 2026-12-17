@@ -1,5 +1,6 @@
 package com.project.payment_gateway.common.idempotency.impl;
 
+import com.project.payment_gateway.common.exception.IdempotencyStoreUnavailableException;
 import com.project.payment_gateway.common.idempotency.IdempotencyStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,8 +25,9 @@ public class RedisIdempotencyStore implements IdempotencyStore {
             Boolean set = redisTemplate.opsForValue().setIfAbsent(PREFIX + key, IN_PROGRESS, ttl);
             return Boolean.TRUE.equals(set);
         } catch (DataAccessException ex) {
-            log.warn("Idempotency store unavailable, failing open for key: {}", key, ex);
-            return true;
+            // cannot guarantee the claim, and failing open here risks double-processing
+            // a payment, so surface the outage instead of silently letting the request through
+            throw new IdempotencyStoreUnavailableException("Idempotency store unavailable", ex);
         }
     }
 

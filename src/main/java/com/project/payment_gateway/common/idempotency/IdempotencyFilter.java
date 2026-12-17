@@ -1,6 +1,7 @@
 package com.project.payment_gateway.common.idempotency;
 
 import com.project.payment_gateway.common.exception.IdempotencyConflictException;
+import com.project.payment_gateway.common.exception.IdempotencyStoreUnavailableException;
 import com.project.payment_gateway.merchant.security.MerchantContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -31,6 +32,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     private static final Duration IN_PROGRESS_TTL = Duration.ofSeconds(30);
     private static final Duration COMPLETED_TTL = Duration.ofHours(24);
     private static final String REPLAY_HEADER = "X-Idempotent-Replay";
+    private static final String IDEMPOTENCY_KEY = "X-Idempotency-Key";
 
 
     private final MerchantContext merchantContext;
@@ -46,16 +48,24 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             return;
         }
 
-        String rawKey = request.getHeader("X-Idempotency-Key");
+        String rawKey = request.getHeader(IDEMPOTENCY_KEY);
         if (rawKey == null || rawKey.isBlank()) {
             filterChain.doFilter(request, response);
             return;
         }
 
         UUID merchantId = merchantContext.getMerchantId();
-        String key = merchantId != null ? merchantId + ":" + rawKey : rawKey;
+        String route = request.getMethod() + ":" + request.getRequestURI();
+        String key = (merchantId != null ? merchantId + ":" : "") + route + ":" + rawKey;
 
-        boolean claimed = idempotencyStore.setIfAbsent(key, IN_PROGRESS_TTL);
+        boolean claimed;
+        try {
+            claimed = idempotencyStore.setIfAbsent(key, IN_PROGRESS_TTL);
+        } catch (IdempotencyStoreUnavailableException ex) {
+            log.warn("Idempotency store unavailable, rejecting request for key: {}", key, ex);
+            handlerExceptionResolver.resolveException(request, response, null, ex);
+            return;
+        }
 
         if (!claimed) {
             //another thread has claimed this key
@@ -72,7 +82,6 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             return;
         }
 
-        //first time claim
         ContentCachingResponseWrapper wrapper = new ContentCachingResponseWrapper(response);
         boolean completed = false;
         try {
@@ -97,7 +106,6 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     }
 
     private boolean isCacheable(int status) {
-        // only a successful outcome is a result the caller should get twice
         return status >= 200 && status < 300;
     }
 
