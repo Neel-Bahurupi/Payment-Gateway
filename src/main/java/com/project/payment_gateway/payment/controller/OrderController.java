@@ -1,7 +1,7 @@
 package com.project.payment_gateway.payment.controller;
 
 import com.project.payment_gateway.merchant.security.MerchantContext;
-import com.project.payment_gateway.payment.dto.request.OrderRequest;
+import com.project.payment_gateway.payment.dto.request.CreateOrderRequest;
 import com.project.payment_gateway.payment.dto.response.OrderResponse;
 import com.project.payment_gateway.payment.service.OrderService;
 import jakarta.validation.Valid;
@@ -22,7 +22,7 @@ public class OrderController {
     private final MerchantContext merchantContext;
 
     @PostMapping
-    public ResponseEntity<OrderResponse> create(@Valid @RequestBody OrderRequest request) {
+    public ResponseEntity<OrderResponse> create(@Valid @RequestBody CreateOrderRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(orderService.create(merchantContext.getMerchantId(), request));
     }

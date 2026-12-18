@@ -23,11 +23,10 @@ public class CardToken extends BaseEntity {
     @Column(nullable = false, unique = true, length = 50)
     private String token;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "vault_card_id", nullable = false)
     private VaultCard vaultCard;
 
-    @Column(nullable = false)
     private UUID customer;
 
     @Column(nullable = false)

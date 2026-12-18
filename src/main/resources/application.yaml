@@ -16,7 +16,6 @@ spring:
     redis:
       host: localhost
       port: 6379
-
   jpa:
     hibernate:
       ddl-auto: update
@@ -25,6 +24,31 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 10
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: 120000
+        request.timeout.ms: 30000
+        linger.ms: 10
+        compression.type: snappy
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: payment-gateway
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.project.*
+        isolation.level: read_committed
+        spring.json.add.type.headers: false
 
 management:
   endpoints:
@@ -62,3 +86,9 @@ app:
     use-case:
       api-key:
         request-per-minute: 2
+  kafka:
+    topics:
+      payment: payments.events
+      order: orders.events
+      refund: refund.events
+      settlement: settlement.events
