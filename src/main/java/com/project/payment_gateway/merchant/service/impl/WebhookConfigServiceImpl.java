@@ -13,13 +13,16 @@ import com.project.payment_gateway.merchant.service.WebhookConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.encrypt.BytesEncryptor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 @RequiredArgsConstructor
 @Service
+@Transactional(readOnly = true)
 public class WebhookConfigServiceImpl implements WebhookConfigService {
 
     private final MerchantRepository merchantRepository;
@@ -28,6 +31,7 @@ public class WebhookConfigServiceImpl implements WebhookConfigService {
     private final WebhookConfigMapper webhookConfigMapper;
 
     @Override
+    @Transactional
     public WebhookConfigResponse create(UUID merchantId, UpdateWebhookConfigRequest request) {
         Merchant merchant = merchantRepository.findById(merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Merchant", merchantId));
@@ -46,5 +50,32 @@ public class WebhookConfigServiceImpl implements WebhookConfigService {
 
         config = webhookConfigRepository.save(config);
         return webhookConfigMapper.toResponse(config, rawSecret);
+    }
+
+    @Override
+    @Transactional
+    public WebhookConfigResponse update(UUID merchantId, UUID webhookConfigId, UpdateWebhookConfigRequest request) {
+        MerchantWebhookConfig config = findOwned(merchantId, webhookConfigId);
+
+        config.setTargetUrl(request.targetUrl());
+        config.setEventTypes(request.eventTypes());
+
+        return webhookConfigMapper.toResponse(config);
+    }
+
+    @Override
+    @Transactional
+    public void delete(UUID merchantId, UUID webhookConfigId) {
+        webhookConfigRepository.delete(findOwned(merchantId, webhookConfigId));
+    }
+
+    @Override
+    public List<WebhookConfigResponse> listByMerchant(UUID merchantId) {
+        return webhookConfigMapper.toResponseList(webhookConfigRepository.findByMerchant_Id(merchantId));
+    }
+
+    private MerchantWebhookConfig findOwned(UUID merchantId, UUID webhookConfigId) {
+        return webhookConfigRepository.findByIdAndMerchant_Id(webhookConfigId, merchantId)
+                .orElseThrow(() -> new ResourceNotFoundException("webhook_config", webhookConfigId));
     }
 }
