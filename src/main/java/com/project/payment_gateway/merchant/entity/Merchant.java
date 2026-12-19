@@ -40,7 +40,9 @@ public class Merchant extends BaseEntity {
     @Column(length = 200)
     private String websiteUrl;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 50, nullable = false)
+    @Builder.Default
     private MerchantStatus status = MerchantStatus.PENDING_KYC;
 
     @Column(length = 20)

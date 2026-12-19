@@ -32,7 +32,7 @@ public class MerchantWebhookConfig extends BaseEntity {
     @Column(nullable = false)
     private Boolean enabled = true;
 
-    @Column(length = 255)
+    @Column(length = 1000)
     private String eventTypes; // Comma-separated list of event types
 
     public boolean isSubscribedToEvent(String eventType) {

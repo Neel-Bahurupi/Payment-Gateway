@@ -53,6 +53,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
+        merchantContext.setIdempotencyKey(rawKey);
 
         UUID merchantId = merchantContext.getMerchantId();
         String route = request.getMethod() + ":" + request.getRequestURI();

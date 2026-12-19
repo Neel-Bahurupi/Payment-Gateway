@@ -1,5 +1,6 @@
 package com.project.payment_gateway.payment.gateway.adaptar;
 
+import com.project.payment_gateway.common.util.RandomizerUtil;
 import com.project.payment_gateway.payment.gateway.PaymentAdapter;
 import com.project.payment_gateway.payment.gateway.dto.request.PaymentRequest;
 import com.project.payment_gateway.payment.gateway.dto.response.PaymentResult;
@@ -33,7 +34,7 @@ public class CardPaymentAdapter implements PaymentAdapter {
 
     @Override
     public PaymentResult capture(UUID paymentId) {
-        return null;
+        return new PaymentResult.Success("CARD_REF_" + RandomizerUtil.randomBase64(8));
     }
 
 }

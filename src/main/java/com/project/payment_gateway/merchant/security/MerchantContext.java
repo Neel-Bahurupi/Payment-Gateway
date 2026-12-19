@@ -15,5 +15,6 @@ public class MerchantContext {
 
     private UUID merchantId;
     private String keyId;
+    private String idempotencyKey;
 
 }

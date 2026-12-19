@@ -64,8 +64,11 @@ public class Settlement extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private SettlementStatus status;
 
-    @Column(nullable = false, length = 50)
+    @Column(length = 100)
     private String bankReference;
+
+    @Column(length = 500)
+    private String failureReason;
 
     private LocalDateTime processedAt;
 

@@ -23,7 +23,7 @@ public class SettlementEngine {
     private final MerchantLookupService merchantLookupService;
     private final SettlementTransactionExecutor settlementTransactionExecutor;
 
-    @Scheduled(cron = "0 0 23 * * *")
+    @Scheduled(cron = "0 0 23 * * *", zone = "Asia/Kolkata")
     public void runScheduled() {
         log.info("Nightly settlement running");
         run();
@@ -31,30 +31,33 @@ public class SettlementEngine {
 
     public void run() {
         List<UUID> merchantIds = merchantLookupService.listActiveMerchantIds();
+        LocalDate settlementDate = LocalDate.now();
 
         try (ExecutorService executorService = Executors.newVirtualThreadPerTaskExecutor()) {
-
-            List<Future<?>> futures = new ArrayList<>();
+            List<UUID> submitted = new ArrayList<>(merchantIds.size());
+            List<Future<?>> futures = new ArrayList<>(merchantIds.size());
 
             for (UUID merchantId : merchantIds) {
-                futures.add(executorService.submit(() -> {
-                    log.info("Running settlement for merchantId: {}", merchantId);
-                    settlementTransactionExecutor.processForMerchant(merchantId, LocalDate.now());
-                }));
+                submitted.add(merchantId);
+                futures.add(executorService.submit(() ->
+                        settlementTransactionExecutor.processForMerchant(merchantId, settlementDate)));
             }
 
-            for (Future<?> future : futures) {
+            int failed = 0;
+            for (int i = 0; i < futures.size(); i++) {
                 try {
-                    future.get(); // Wait for all tasks to complete
-                } catch (InterruptedException | ExecutionException ex) {
-                    log.error("Error occurred while running settlement for a merchant", ex);
-                    throw new RuntimeException(ex);
+                    futures.get(i).get();
+                } catch (ExecutionException ex) {
+                    failed++;
+                    log.error("Settlement failed for merchantId: {}", submitted.get(i), ex.getCause());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    log.warn("Settlement run interrupted after {} of {} merchants", i, futures.size());
+                    return;
                 }
             }
 
-        } catch (Exception e) {
-            log.error("Error occurred while running settlement", e);
+            log.info("Settlement run finished: {} merchants, {} failed", merchantIds.size(), failed);
         }
     }
-
 }

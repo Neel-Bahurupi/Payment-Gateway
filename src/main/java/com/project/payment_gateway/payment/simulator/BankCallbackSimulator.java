@@ -8,6 +8,7 @@ import com.project.payment_gateway.payment.repository.PaymentRepository;
 import com.project.payment_gateway.payment.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -22,7 +23,7 @@ public class BankCallbackSimulator {
     private final PaymentService paymentService;
     private final SimulatorConfig simulatorConfig;
 
-    //    @Scheduled(fixedDelayString = "${payment.simulator.poll-interval-ms:2000}")
+    @Scheduled(fixedDelayString = "${payment.simulator.poll-interval-ms:2000}")
     public void processCallbacks() {
 
         LocalDateTime globalWindow = LocalDateTime.now().minusSeconds(1);
@@ -71,7 +72,7 @@ public class BankCallbackSimulator {
         int delaySeconds = methodSimulationConfig.getMinDelaySeconds() + (int) (Math.random() * range);
 
         if (simulatorConfig.getChaosMode() == ChaosMethod.SLOW) {
-            delaySeconds *= 2; // In chaos mode, we simulate immediate callbacks
+            delaySeconds *= 2; // SLOW mode doubles the bank's response time
         }
 
         return payment.getCreatedAt().plusSeconds(delaySeconds);

@@ -24,6 +24,10 @@ public class PaymentGatewayRouter {
     }
 
     public PaymentResult capture(PaymentMethod method, UUID paymentId) {
-        return null;
+        PaymentAdapter adapter = paymentAdapters.get(method);
+        if (adapter == null) {
+            throw new IllegalArgumentException("Unsupported payment method: " + method);
+        }
+        return adapter.capture(paymentId);
     }
 }

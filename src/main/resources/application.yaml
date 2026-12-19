@@ -55,6 +55,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  task:
+    scheduling:
+      pool:
+        size: 4   # outbox relay, webhook delivery + reconcile, settlement callback, nightly settlement
 management:
   endpoints:
     web:
@@ -68,7 +72,7 @@ payment:
   simulator:
     poll-interval-ms: 5000
     chaos-mode: NORMAL  # FAILURE, SUCCESS, TIMEOUT, SLOW, NORMAL
-    method:
+    method-simulations:
       CARD:
         min-delay-seconds: 2
         max-delay-seconds: 5
@@ -77,7 +81,7 @@ payment:
         min-delay-seconds: 1
         max-delay-seconds: 3
         success-rate: 95
-      NET_BANKING:
+      NETBANKING:
         min-delay-seconds: 3
         max-delay-seconds: 6
         success-rate: 85

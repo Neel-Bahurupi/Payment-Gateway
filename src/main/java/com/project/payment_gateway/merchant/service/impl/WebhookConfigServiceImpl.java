@@ -43,7 +43,7 @@ public class WebhookConfigServiceImpl implements WebhookConfigService {
         MerchantWebhookConfig config = MerchantWebhookConfig.builder()
                 .merchant(merchant)
                 .targetUrl(request.targetUrl())
-                .enabled(true)
+                .enabled(request.enabled() == null || request.enabled())
                 .eventTypes(request.eventTypes())
                 .webhookSecret(encryptedSecret)
                 .build();
@@ -59,6 +59,9 @@ public class WebhookConfigServiceImpl implements WebhookConfigService {
 
         config.setTargetUrl(request.targetUrl());
         config.setEventTypes(request.eventTypes());
+        if (request.enabled() != null) {
+            config.setEnabled(request.enabled());
+        }
 
         return webhookConfigMapper.toResponse(config);
     }

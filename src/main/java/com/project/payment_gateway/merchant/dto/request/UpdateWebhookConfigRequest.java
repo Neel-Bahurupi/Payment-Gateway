@@ -11,6 +11,8 @@ public record UpdateWebhookConfigRequest(
         String targetUrl,
 
         @Size(max = 1000)
-        String eventTypes
+        String eventTypes,
+
+        Boolean enabled
 ) {
 }

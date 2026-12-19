@@ -27,6 +27,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 
@@ -126,6 +127,9 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         ApiKey apiKey = apiKeyRepository.findByKeyId(keyId).orElse(null);
 
         if (apiKey == null) return null;
+
+        apiKey.setLastUsedAt(LocalDateTime.now());
+        apiKeyRepository.save(apiKey);
 
         ApiKeyCacheEntry apiKeyCacheEntry = new ApiKeyCacheEntry(
                 apiKey.getKeyId(),

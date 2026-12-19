@@ -38,7 +38,7 @@ public class Refund extends BaseEntity {
     @Embedded
     private Money amount;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private RefundStatus status = RefundStatus.PENDING;
 

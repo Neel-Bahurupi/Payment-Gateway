@@ -4,6 +4,7 @@ import com.project.payment_gateway.common.dto.SettlementBankDetails;
 import com.project.payment_gateway.common.entity.Money;
 import com.project.payment_gateway.common.enums.EventAggregateType;
 import com.project.payment_gateway.common.enums.SettlementStatus;
+import com.project.payment_gateway.common.exception.ResourceNotFoundException;
 import com.project.payment_gateway.merchant.api.MerchantLookupService;
 import com.project.payment_gateway.operations.entity.Settlement;
 import com.project.payment_gateway.operations.entity.SettlementPayment;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,8 +31,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class SettlementTransactionExecutor {
 
-    private static final double FEE_RATE = 0.02; // Assuming a 2% fee
-    private static final double GST = 0.18; // Assuming an 18% GST on the fee
+    private static final double FEE_RATE = 0.02; // 2% fee on gross
+    private static final double GST_RATE = 0.18; // 18% GST on the fee
 
     private final PaymentLookupService paymentLookupService;
     private final SettlementRepository settlementRepository;
@@ -39,12 +41,9 @@ public class SettlementTransactionExecutor {
     private final BankTransferProcessor bankTransferProcessor;
     private final OutboxEventPublisher outboxEventPublisher;
 
+    @Transactional
     public void processForMerchant(UUID merchantId, LocalDate settlementDate) {
-        log.info("Processing settlement for merchantId: {}, settlementDate: {}", merchantId, settlementDate);
-
-
-        List<Payment> unsettledPayments = paymentLookupService
-                .findUnsettledCapturedPayments(merchantId);
+        List<Payment> unsettledPayments = paymentLookupService.findUnsettledCapturedPayments(merchantId);
 
         if (unsettledPayments.isEmpty()) return;
 
@@ -52,79 +51,90 @@ public class SettlementTransactionExecutor {
                 .map(Payment::getAmount)
                 .reduce(Money::add)
                 .orElseThrow();
+        String currency = gross.getCurrency();
 
         int fee = Math.toIntExact(Math.round(gross.getAmountUnits() * FEE_RATE));
-        int gst = Math.toIntExact(Math.round(fee * GST));
-        Money feeAmount = Money.of(fee, gross.getCurrency());
-        Money gstAmount = Money.of(gst, gross.getCurrency());
+        int gst = Math.toIntExact(Math.round(fee * GST_RATE));
+        Money feeAmount = Money.of(fee, currency);
+        Money gstAmount = Money.of(gst, currency);
         Money netAmount = gross.subtract(feeAmount).subtract(gstAmount);
 
-        Settlement settlement = Settlement.builder()
+        Settlement settlement = settlementRepository.save(Settlement.builder()
                 .merchantId(merchantId)
                 .grossAmount(gross)
                 .feeAmount(feeAmount)
                 .gstAmount(gstAmount)
+                .refundAmount(Money.of(0, currency))
                 .netAmount(netAmount)
                 .status(SettlementStatus.INITIATED)
-                .build();
+                .build());
 
-        settlementRepository.save(settlement);
+        List<SettlementPayment> links = unsettledPayments.stream()
+                .map(payment -> SettlementPayment.builder()
+                        .id(new SettlementPaymentId(settlement.getId(), payment.getId()))
+                        .settlement(settlement)
+                        .build())
+                .toList();
+        settlementPaymentRepository.saveAll(links);
+
+        SettlementBankDetails bankDetails = merchantLookupService.getSettlementBankDetails(merchantId);
 
         try {
-            List<SettlementPayment> links = unsettledPayments.stream()
-                    .map(payment -> SettlementPayment.builder()
-                            .id(new SettlementPaymentId(settlement.getId(), payment.getId()))
-                            .settlement(settlement)
-                            .build())
-                    .toList();
+            BankerTransferResult transfer = bankTransferProcessor.initiate(
+                    settlement.getId(), merchantId, netAmount,
+                    bankDetails.accountNumber(), bankDetails.ifsc());
 
-            settlementPaymentRepository.saveAll(links);
-
-            SettlementBankDetails settlementBankDetails = merchantLookupService.getSettlementBankDetails(merchantId);
-            BankerTransferResult bankerTransferResult = bankTransferProcessor.initiate(settlement.getId(), merchantId, netAmount,
-                    settlementBankDetails.accountNumber(), settlementBankDetails.ifsc());
-
-            settlement.setStatus(SettlementStatus.TRANSER_PENDING);
-            settlement.setBankReference(bankerTransferResult.registrationRef());
+            settlement.setStatus(SettlementStatus.TRANSFER_PENDING);
+            settlement.setBankReference(transfer.registrationRef());
         } catch (Exception ex) {
-            log.error("Error occurred while processing settlement for merchantId: {}, settlementDate: {}", merchantId, settlementDate, ex);
+            log.error("Bank transfer initiation failed for settlementId: {}, merchantId: {}", settlement.getId(), merchantId, ex);
             settlement.setStatus(SettlementStatus.FAILED);
-            throw new RuntimeException(ex);
-        } finally {
-            settlementRepository.save(settlement);
+            settlement.setFailureReason(ex.getMessage());
+            return;
         }
+
+        paymentLookupService.markSettled(unsettledPayments, LocalDateTime.now());
+
+        log.info("Settlement {} initiated for merchantId: {}, {} payments, net {} {}",
+                settlement.getId(), merchantId, unsettledPayments.size(), netAmount.getAmountUnits(), currency);
     }
 
     @Transactional
-    private void resolveTransfer(UUID settlementId, String utrNumber, String errorCode, String errorDescription) {
-
+    public void resolveTransfer(UUID settlementId, String utrNumber, String errorCode, String errorDescription) {
         Settlement settlement = settlementRepository.findById(settlementId)
-                .orElseThrow(() -> new RuntimeException("Settlement not found with id: " + settlementId));
+                .orElseThrow(() -> new ResourceNotFoundException("Settlement", settlementId));
 
-        if (utrNumber != null && !utrNumber.isEmpty()) {
+        if (settlement.getStatus() != SettlementStatus.TRANSFER_PENDING) {
+            log.warn("Ignoring transfer callback for settlementId: {} in status {}", settlementId, settlement.getStatus());
+            return;
+        }
+
+        if (utrNumber != null && !utrNumber.isBlank()) {
             settlement.setStatus(SettlementStatus.PROCESSED);
             settlement.setBankReference(utrNumber);
-            outboxEventPublisher.publish(EventAggregateType.SETTLEMENT, settlementId,
-                    "SETTLEMENT_PROCESSED",
+            settlement.setProcessedAt(LocalDateTime.now());
+
+            outboxEventPublisher.publish(EventAggregateType.SETTLEMENT, settlementId, "SETTLEMENT_PROCESSED",
                     Map.of("settlementId", settlementId.toString(),
+                            "merchantId", settlement.getMerchantId().toString(),
+                            "status", settlement.getStatus().name(),
                             "utrNumber", utrNumber,
-                            "merchantId", settlement.getMerchantId(),
-                            "status", settlement.getStatus(),
                             "settlementAmount", settlement.getNetAmount().getAmountUnits(),
                             "settlementCurrency", settlement.getNetAmount().getCurrency()));
         } else {
             settlement.setStatus(SettlementStatus.FAILED);
-            settlement.setBankReference(errorCode + ": " + errorDescription);
-            outboxEventPublisher.publish(EventAggregateType.SETTLEMENT, settlementId,
-                    "SETTLEMENT_FAILED",
+            settlement.setFailureReason(errorCode + ": " + errorDescription);
+
+            outboxEventPublisher.publish(EventAggregateType.SETTLEMENT, settlementId, "SETTLEMENT_FAILED",
                     Map.of("settlementId", settlementId.toString(),
-                            "utrNumber", utrNumber,
-                            "merchantId", settlement.getMerchantId(),
-                            "status", settlement.getStatus(),
+                            "merchantId", settlement.getMerchantId().toString(),
+                            "status", settlement.getStatus().name(),
+                            "errorCode", String.valueOf(errorCode),
+                            "errorDescription", String.valueOf(errorDescription),
                             "settlementAmount", settlement.getNetAmount().getAmountUnits(),
                             "settlementCurrency", settlement.getNetAmount().getCurrency()));
         }
+
         settlementRepository.save(settlement);
     }
-
 }

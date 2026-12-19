@@ -6,6 +6,7 @@ import com.project.payment_gateway.common.enums.PaymentEvent;
 import com.project.payment_gateway.common.enums.PaymentStatus;
 import com.project.payment_gateway.common.exception.BusinessRuleViolationException;
 import com.project.payment_gateway.common.exception.ResourceNotFoundException;
+import com.project.payment_gateway.merchant.security.MerchantContext;
 import com.project.payment_gateway.payment.dto.request.PaymentInitRequest;
 import com.project.payment_gateway.payment.dto.response.PaymentResponse;
 import com.project.payment_gateway.payment.entity.OrderRecord;
@@ -39,6 +40,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentMapper paymentMapper;
     private final PaymentTransitionService paymentTransitionService;
     private final OutboxEventPublisher outboxEventPublisher;
+    private final MerchantContext merchantContext;
 
     @Override
     @Transactional
@@ -51,7 +53,11 @@ public class PaymentServiceImpl implements PaymentService {
 
         if (order.getOrderStatus() != OrderStatus.CREATED && order.getOrderStatus() != OrderStatus.ATTEMPTED) {
             throw new BusinessRuleViolationException("ORDER_NOT_PAYABLE",
-                    "Order cannot accept payment is status" + order.getOrderStatus());
+                    "Order cannot accept a payment in status " + order.getOrderStatus());
+        }
+        if (order.getExpiresAt() != null && order.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BusinessRuleViolationException("ORDER_EXPIRED",
+                    "Order expired at " + order.getExpiresAt());
         }
 
         order.setOrderStatus(OrderStatus.ATTEMPTED);
@@ -64,7 +70,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .status(PaymentStatus.CREATED)
                 .method(request.method())
                 .methodDetails(request.methodDetails())
-                .idempotencyKey(UUID.randomUUID().toString())
+                .idempotencyKey(idempotencyKeyFor(merchantId))
                 .build();
 
         payment = paymentRepository.save(payment);
@@ -119,6 +125,13 @@ public class PaymentServiceImpl implements PaymentService {
                         "paymentMethod", payment.getMethod())
         );
         return paymentMapper.toResponse(payment);
+    }
+
+    private String idempotencyKeyFor(UUID merchantId) {
+        String header = merchantContext.getIdempotencyKey();
+        return header != null && !header.isBlank()
+                ? merchantId + ":" + header
+                : UUID.randomUUID().toString();
     }
 
     @Override

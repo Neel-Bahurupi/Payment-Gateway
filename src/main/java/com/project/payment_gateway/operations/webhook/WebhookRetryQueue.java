@@ -3,18 +3,26 @@ package com.project.payment_gateway.operations.webhook;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ZSetOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class WebhookRetryQueue {
+
+    // range + remove in one script, so two schedulers can't both claim the same event
+    private static final RedisScript<List> POLL_DUE = RedisScript.of("""
+            local due = redis.call('ZRANGEBYSCORE', KEYS[1], 0, ARGV[1], 'LIMIT', 0, tonumber(ARGV[2]))
+            if #due > 0 then redis.call('ZREM', KEYS[1], unpack(due)) end
+            return due
+            """, List.class);
 
     private final StringRedisTemplate redisTemplate;
 
@@ -26,24 +34,24 @@ public class WebhookRetryQueue {
     }
 
     public void enqueue(String webhookEventId, LocalDateTime nextRetryAt) {
-        Long time = getEpochMilli(nextRetryAt);
-        redisTemplate.opsForZSet().add(key, webhookEventId, time);
-    }
-
-    public Set<UUID> pollDue(int limit) {
-        long now = getEpochMilli(LocalDateTime.now());
-        Set<ZSetOperations.TypedTuple<String>> due = redisTemplate
-                .opsForZSet().rangeByScoreWithScores(key, 0, now, 0, limit);
-        if (due == null || due.isEmpty()) return Set.of();
-
-        due.forEach(tuple -> redisTemplate.opsForZSet().remove(key, tuple.getValue()));
-
-        return due.stream()
-                .map(tuple -> UUID.fromString(tuple.getValue()))
-                .collect(Collectors.toSet());
+        redisTemplate.opsForZSet().add(key, webhookEventId, getEpochMilli(nextRetryAt));
     }
 
     public void enqueueIfAbsent(String webhookEventId, LocalDateTime nextRetryAt) {
         redisTemplate.opsForZSet().addIfAbsent(key, webhookEventId, getEpochMilli(nextRetryAt));
+    }
+
+    public Set<UUID> pollDue(int limit) {
+        long now = getEpochMilli(LocalDateTime.now());
+
+        List<?> due = redisTemplate.execute(POLL_DUE, List.of(key), String.valueOf(now), String.valueOf(limit));
+
+        Set<UUID> ids = new HashSet<>();
+        if (due != null) {
+            for (Object id : due) {
+                ids.add(UUID.fromString(id.toString()));
+            }
+        }
+        return ids;
     }
 }
