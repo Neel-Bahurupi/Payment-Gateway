@@ -4,10 +4,7 @@ import com.project.payment_gateway.common.entity.BaseEntity;
 import com.project.payment_gateway.common.entity.Money;
 import com.project.payment_gateway.common.enums.SettlementStatus;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -18,6 +15,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Getter
 @Setter
+@Builder
 public class Settlement extends BaseEntity {
 
     @Id
@@ -33,6 +31,13 @@ public class Settlement extends BaseEntity {
             @AttributeOverride(name = "currency", column = @Column(name = "gross_currency", nullable = false))
     })
     private Money grossAmount;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amountUnits", column = @Column(name = "fee_amount_units", nullable = false)),
+            @AttributeOverride(name = "currency", column = @Column(name = "fee_currency", nullable = false))
+    })
+    private Money feeAmount;
 
     @Embedded
     @AttributeOverrides({

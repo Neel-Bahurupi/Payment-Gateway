@@ -3,7 +3,7 @@ package com.project.payment_gateway.operations.webhook;
 import com.project.payment_gateway.common.dto.WebhookTarget;
 import com.project.payment_gateway.common.enums.WebhookEventStatus;
 import com.project.payment_gateway.common.util.SignerUtil;
-import com.project.payment_gateway.merchant.api.MerchantWebhookApi;
+import com.project.payment_gateway.merchant.api.MerchantLookupService;
 import com.project.payment_gateway.operations.entity.WebhookEvent;
 import com.project.payment_gateway.operations.repository.WebhookEventRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +26,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WebhookKafkaConsumer {
 
-    private final MerchantWebhookApi merchantWebhookApi;
+    private final MerchantLookupService merchantLookupService;
     private final ObjectMapper objectMapper;
     private final SignerUtil signerUtil;
     private final WebhookEventRepository webhookEventRepository;
@@ -54,7 +54,7 @@ public class WebhookKafkaConsumer {
 
             UUID merchantId = UUID.fromString(rawMerchantId.toString());
 
-            List<WebhookTarget> targets = merchantWebhookApi.getActiveConfigForEvent(merchantId, eventType);
+            List<WebhookTarget> targets = merchantLookupService.getActiveConfigForEvent(merchantId, eventType);
 
             if (targets.isEmpty()) {
                 log.info("No active webhook config found for merchantId: {}, eventType: {}", merchantId, eventType);

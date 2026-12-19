@@ -21,4 +21,7 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findWithLockById(UUID paymentId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Payment> findWithLockByMerchantIdAndStatusAndSettledAtIsNull(UUID merchantId, PaymentStatus paymentStatus);
 }

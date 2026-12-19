@@ -36,15 +36,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain) throws ServletException, IOException {
         log.debug("Incoming request: {} {}", request.getMethod(), request.getRequestURI());
 
+        final String authorizationHeader = request.getHeader("Authorization");
+
+        if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         try {
-
-            final String authorizationHeader = request.getHeader("Authorization");
-
-            if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
-                filterChain.doFilter(request, response);
-                return;
-            }
-
             String jwtToken = authorizationHeader.substring(BEARER_PREFIX.length()).trim();
 
             Claims claims = jwtUtil.verifyAccessToken(jwtToken);
