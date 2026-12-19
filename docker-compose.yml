@@ -77,7 +77,25 @@ services:
       kafka:
         condition: service_healthy
 
+  redis-ui:
+    image: redis/redisinsight:latest
+    container_name: payment-gateway-redis-ui
+    restart: unless-stopped
+    ports:
+      - "8091:5540"
+    environment:
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: 6379
+      RI_REDIS_ALIAS: payment-gateway
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+    volumes:
+      - redis_ui_data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:
+  redis_ui_data:
   kafka_data:

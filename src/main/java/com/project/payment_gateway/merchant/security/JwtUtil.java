@@ -28,7 +28,7 @@ public class JwtUtil {
         return Jwts.builder()
                 .subject(email)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(60 * 10)))
+                .expiration(Date.from(now.plusSeconds(60 * 60)))
                 .claim("merchant_id", merchantId)
                 .claim("role", role)
                 .signWith(getSecretKey())

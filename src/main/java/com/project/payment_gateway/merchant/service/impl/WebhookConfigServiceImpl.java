@@ -1,7 +1,9 @@
 package com.project.payment_gateway.merchant.service.impl;
 
+import com.project.payment_gateway.common.dto.WebhookTarget;
 import com.project.payment_gateway.common.exception.ResourceNotFoundException;
 import com.project.payment_gateway.common.util.RandomizerUtil;
+import com.project.payment_gateway.merchant.api.MerchantWebhookApi;
 import com.project.payment_gateway.merchant.dto.request.UpdateWebhookConfigRequest;
 import com.project.payment_gateway.merchant.dto.response.WebhookConfigResponse;
 import com.project.payment_gateway.merchant.entity.Merchant;
@@ -23,7 +25,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Service
 @Transactional(readOnly = true)
-public class WebhookConfigServiceImpl implements WebhookConfigService {
+public class WebhookConfigServiceImpl implements WebhookConfigService, MerchantWebhookApi {
 
     private final MerchantRepository merchantRepository;
     private final WebhookConfigRepository webhookConfigRepository;
@@ -77,5 +79,19 @@ public class WebhookConfigServiceImpl implements WebhookConfigService {
     private MerchantWebhookConfig findOwned(UUID merchantId, UUID webhookConfigId) {
         return webhookConfigRepository.findByIdAndMerchant_Id(webhookConfigId, merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("webhook_config", webhookConfigId));
+    }
+
+    @Override
+    public List<WebhookTarget> getActiveConfigForEvent(UUID merchantId, String eventType) {
+        return webhookConfigRepository.findByMerchant_IdAndEnabledTrue(merchantId).stream()
+                .filter(config -> config.isSubscribedToEvent(eventType))
+                .map(config -> {
+                    byte[] decryptedSecretBytes = bytesEncryptor.decrypt(Base64.getDecoder().decode(config.getWebhookSecret()));
+                    String decryptedSecret = new String(decryptedSecretBytes, StandardCharsets.UTF_8);
+                    return new WebhookTarget(config.getId(),
+                            config.getTargetUrl(),
+                            decryptedSecret);
+                })
+                .toList();
     }
 }

@@ -22,7 +22,7 @@ spring:
     show-sql: true
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false
         dialect: org.hibernate.dialect.PostgreSQLDialect
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -47,9 +47,14 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.trusted.packages: com.project.*
+        spring.json.value.default.type: java.util.LinkedHashMap
+        spring.json.use.type.headers: false
         isolation.level: read_committed
-        spring.json.add.type.headers: false
-
+    listener:
+      ack-mode: manual
+  threads:
+    virtual:
+      enabled: true
 management:
   endpoints:
     web:
@@ -88,7 +93,10 @@ app:
         request-per-minute: 2
   kafka:
     topics:
-      payment: payments.events
-      order: orders.events
+      payment: payment.events
+      order: order.events
       refund: refund.events
       settlement: settlement.events
+  webhook:
+    delivery:
+      redis-key: webhook-retry

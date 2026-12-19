@@ -3,6 +3,7 @@ package com.project.payment_gateway.operations.entity;
 import com.project.payment_gateway.common.entity.BaseEntity;
 import com.project.payment_gateway.common.enums.WebhookEventStatus;
 import jakarta.persistence.*;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -12,6 +13,11 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "webhook_event")
+@Builder
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
 public class WebhookEvent extends BaseEntity {
 
     @Id
@@ -38,8 +44,9 @@ public class WebhookEvent extends BaseEntity {
     @Column(nullable = false)
     private WebhookEventStatus status;
 
+    @Builder.Default
     @Column(nullable = false)
-    private Integer attempts;
+    private Integer attempts = 0;
 
     @Column(name = "next_retry_at")
     private LocalDateTime nextRetryAt;
