@@ -24,11 +24,15 @@ public class BankSettlementCallbackSimulator {
 
         if (settlements.isEmpty()) return;
 
-        for(Settlement settlement : settlements) {
+        for (Settlement settlement : settlements) {
             log.info("Processing bank settlement callback for settlementId: {}", settlement.getId());
             settlement.setStatus(SettlementStatus.PROCESSED);
             settlementRepository.save(settlement);
         }
 
+    }
+
+    private void simulateCallback(Settlement settlement) {
+        log.info("Simulating bank settlement callback for settlementId: {}", settlement.getId());
     }
 }
