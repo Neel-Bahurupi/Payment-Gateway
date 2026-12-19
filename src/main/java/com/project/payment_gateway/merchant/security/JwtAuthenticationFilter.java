@@ -1,6 +1,8 @@
 package com.project.payment_gateway.merchant.security;
 
+import com.project.payment_gateway.common.exception.InvalidTokenException;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,24 +26,26 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final String BEARER_PREFIX = "Bearer ";
+
     private final JwtUtil jwtUtil;
     private final HandlerExceptionResolver handlerExceptionResolver;
     private final MerchantContext merchantContext;
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain) throws ServletException, IOException {
-        log.info("Incoming request: {}", request);
+        log.debug("Incoming request: {} {}", request.getMethod(), request.getRequestURI());
 
         try {
 
             final String authorizationHeader = request.getHeader("Authorization");
 
-            if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer")) {
+            if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
                 filterChain.doFilter(request, response);
                 return;
             }
 
-            String jwtToken = authorizationHeader.split("Bearer ")[1];
+            String jwtToken = authorizationHeader.substring(BEARER_PREFIX.length()).trim();
 
             Claims claims = jwtUtil.verifyAccessToken(jwtToken);
 
@@ -53,14 +57,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 SecurityContextHolder.getContext().setAuthentication(auth);
 
-                merchantContext.setMerchantId(UUID.fromString(jwtUtil.extractMerchantId(claims)));
+                String merchantId = jwtUtil.extractMerchantId(claims);
+                if (merchantId == null) {
+                    throw new InvalidTokenException("Token is missing the merchant_id claim");
+                }
+                merchantContext.setMerchantId(UUID.fromString(merchantId));
 
             }
 
-        } catch (Exception ex) {
-            logger.error(ex.getMessage());
+        } catch (JwtException | IllegalArgumentException | InvalidTokenException ex) {
+            log.warn("JWT authentication failed for {} {}: {}",
+                    request.getMethod(), request.getRequestURI(), ex.getMessage());
             SecurityContextHolder.clearContext();
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token");
+            handlerExceptionResolver.resolveException(request, response, null,
+                    new InvalidTokenException("Invalid or expired token"));
             return;
         }
 
